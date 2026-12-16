@@ -1,0 +1,8 @@
+<resources>
+    <string name="fantastic_lyrics_interlude">間奏</string>
+    <string name="fantastic_lyrics_creators">創作者：%1$s</string>
+    <string name="fantastic_lyrics_automatic_translation_pronunciation">自動產生的翻譯與發音</string>
+    <string name="fantastic_lyrics_automatic_translation">自動產生的翻譯</string>
+    <string name="fantastic_lyrics_automatic_pronunciation">自動產生的發音</string>
+    <string name="fantastic_lyrics_a11y_separator">"，"</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="fantastic_lyrics_interlude">Instrumental</string>
+    <string name="fantastic_lyrics_creators">Credits: %1$s</string>
+    <string name="fantastic_lyrics_automatic_translation_pronunciation">Automatically created translation and pronunciation</string>
+    <string name="fantastic_lyrics_automatic_translation">Automatically created translation</string>
+    <string name="fantastic_lyrics_automatic_pronunciation">Automatically created pronunciation</string>
+    <string name="fantastic_lyrics_a11y_separator">", "</string>
+</resources>

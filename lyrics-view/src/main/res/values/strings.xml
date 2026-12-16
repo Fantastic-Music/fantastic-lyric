@@ -1,0 +1,8 @@
+<resources>
+    <string name="fantastic_lyrics_interlude">间奏</string>
+    <string name="fantastic_lyrics_creators">创作者：%1$s</string>
+    <string name="fantastic_lyrics_automatic_translation_pronunciation">自动生成的翻译与发音</string>
+    <string name="fantastic_lyrics_automatic_translation">自动生成的翻译</string>
+    <string name="fantastic_lyrics_automatic_pronunciation">自动生成的发音</string>
+    <string name="fantastic_lyrics_a11y_separator">"，"</string>
+</resources>

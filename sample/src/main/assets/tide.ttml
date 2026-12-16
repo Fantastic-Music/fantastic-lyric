@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xml:lang="zh-Hans">
+    <body dur="00:26.000">
+        <div>
+            <p begin="00:00.000" end="00:03.400"><span begin="00:00.000" end="00:00.800">潮水</span><span begin="00:00.800" end="00:01.600">寄来</span><span begin="00:01.600" end="00:03.400">一封信</span><span ttm:role="x-translation" xml:lang="en">A letter came with the tide</span></p>
+            <p begin="00:03.600" end="00:06.500"><span begin="00:03.600" end="00:04.500">蓝色</span><span begin="00:04.500" end="00:05.100">的</span><span begin="00:05.100" end="00:06.500">邮印</span><span ttm:role="x-translation" xml:lang="en">With a postmark in blue</span></p>
+            <p begin="00:06.800" end="00:10.600"><span begin="00:06.800" end="00:07.700">拆开</span><span begin="00:07.700" end="00:08.700">是整片</span><span begin="00:08.700" end="00:10.600">星云</span><span ttm:role="x-bg"><span begin="00:08.100" end="00:09.100">慢慢</span><span begin="00:09.100" end="00:10.500">靠近</span></span><span ttm:role="x-translation" xml:lang="en">Inside, a nebula unfolds</span></p>
+            <p begin="00:10.400" end="00:13.500"><span begin="00:10.400" end="00:11.200">我把</span><span begin="00:11.200" end="00:12.000">回音</span><span begin="00:12.000" end="00:13.500">折好</span><span ttm:role="x-translation" xml:lang="en">I fold the echo away</span></p>
+            <p begin="00:13.700" end="00:17.100"><span begin="00:13.700" end="00:14.200">夹在</span><span begin="00:14.200" end="00:15.200">白帆</span><span begin="00:15.200" end="00:17.100">之间</span><span ttm:role="x-translation" xml:lang="en">Between the white sails</span></p>
+            <p begin="00:17.300" end="00:21.000"><span begin="00:17.300" end="00:18.800">等下一次</span><span begin="00:18.800" end="00:19.400">风</span><span begin="00:19.400" end="00:21.000">起</span><span ttm:role="x-translation" xml:lang="en">Until the wind returns</span></p>
+            <p begin="00:21.300" end="00:26.000"><span begin="00:21.300" end="00:22.600">再写给</span><span begin="00:22.600" end="00:23.500">远方的</span><span begin="00:23.500" end="00:26.000">你</span><span ttm:role="x-translation" xml:lang="en">And carries my letter to you</span></p>
+        </div>
+    </body>
+</tt>

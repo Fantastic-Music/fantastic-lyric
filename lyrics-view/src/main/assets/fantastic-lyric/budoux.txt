@@ -1,0 +1,7 @@
+BudouX 0.10.5
+Copyright 2023 Google LLC.
+Original source: https://github.com/google/budoux
+
+The unmodified Java parser and bundled models are licensed under the Apache
+License, Version 2.0. The full license is included as Apache-2.0.txt in this directory.
+Upstream license: https://github.com/google/budoux/blob/main/LICENSE
