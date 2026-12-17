@@ -6,8 +6,10 @@ import kotlinx.coroutines.withContext
 
 enum class LyricsFormat { TTML, LRC, YRC, QRC }
 
-/** For LRC/YRC, supply LRC translations and readings, optionally with YRC word readings.
- * For QRC or TTML, supply LRC/QRC translations and readings; omit to retain inline annotations.
+/**
+ * For LRC/YRC, supply LRC translations and readings, optionally with YRC word readings.
+ * For QRC/TTML, supply LRC or QRC translations and readings. A parsed annotation track replaces
+ * the corresponding inline values on eligible voices, even if some lines cannot be paired.
  */
 data class LyricsAnnotations(
     val translation: String = "",
@@ -16,7 +18,11 @@ data class LyricsAnnotations(
 )
 
 object LyricsParser {
-    /** Parses plaintext on a worker. Throws IllegalArgumentException for an empty document or invalid TTML. */
+    /**
+     * Parse plaintext on [Dispatchers.Default]. For TTML, supplying [annotations] also collects
+     * backing voice boundaries for annotation alignment.
+     * @throws IllegalArgumentException for invalid TTML, missing lines or incompatible word readings.
+     */
     @JvmStatic
     suspend fun parse(
         content: String,
@@ -26,9 +32,9 @@ object LyricsParser {
     ): LyricSong = withContext(Dispatchers.Default) {
         val text = content.removePrefix("\uFEFF")
         val song = when (format) {
-            LyricsFormat.TTML -> parseNativeTtml(text, language, qrcBackgroundTiming = annotations != null)
+            LyricsFormat.TTML -> parseTtml(text, language, qrcBackgroundTiming = annotations != null)
             LyricsFormat.QRC -> QrcParser.parseMainLyrics(text)
-            LyricsFormat.LRC, LyricsFormat.YRC -> parseNativeTimedText(text, word = format == LyricsFormat.YRC)
+            LyricsFormat.LRC, LyricsFormat.YRC -> parseTimedText(text, word = format == LyricsFormat.YRC)
         }
         require(song.lines.isNotEmpty()) { "No lyric lines in $format document" }
         if (annotations != null) {

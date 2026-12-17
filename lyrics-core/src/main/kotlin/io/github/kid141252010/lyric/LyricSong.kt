@@ -2,7 +2,7 @@ package io.github.kid141252010.lyric
 
 import kotlinx.serialization.Serializable
 
-/** Milliseconds in the audio timeline. Candidate selection and TTML dialect parsing are separate from drawing. */
+/** Parsed lyrics with timestamps and durations in milliseconds on the audio timeline. */
 @Serializable
 data class LyricSong(
     val timing: String = "None",
@@ -90,7 +90,7 @@ private fun LyricVoice.hasPronunciationContent(): Boolean =
 private fun LyricVoice.isPinyinTransliteration(): Boolean =
     pronunciationLanguage.isPinyinTransliterationLanguage() && hasPronunciationContent()
 
-/** Drop pronunciation only when its own transliteration node is tagged as pinyin with an exact BCP-47 match. */
+/** Remove voice and token readings, including ruby, for voices tagged `zh-Latn-pinyin` (case-insensitive). */
 fun LyricSong.withoutPinyinTransliteration(): LyricSong {
     if (lines.none { it.main.isPinyinTransliteration() || it.background.isPinyinTransliteration() }) return this
     var remaining = false

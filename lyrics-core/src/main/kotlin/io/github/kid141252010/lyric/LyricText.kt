@@ -1,6 +1,6 @@
 package io.github.kid141252010.lyric
 
-// Match ECMAScript whitespace, including BOM and excluding NEL and U+0085-like controls.
+// ECMAScript whitespace and line terminators include BOM but exclude NEL (U+0085).
 fun Char.isLyricSpace(): Boolean = when (this) {
     in '\u0009'..'\u000d', ' ', '\u00a0', '\u1680', in '\u2000'..'\u200a',
     '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff' -> true
@@ -9,7 +9,8 @@ fun Char.isLyricSpace(): Boolean = when (this) {
 
 fun String.trimLyricSpace(): String = trim(Char::isLyricSpace)
 
-fun startsRtl(text: String): Boolean {
+/** Alignment hint: the first letter is in U+0590..U+06FF. This is not a bidirectional text analysis. */
+fun startsWithHebrewOrArabicLetter(text: String): Boolean {
     var index = 0
     while (index < text.length) {
         val point = text.codePointAt(index)

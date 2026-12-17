@@ -22,25 +22,25 @@ internal object LyricMotion {
     const val foreground = 240
     const val background = 89
     const val waiting = 46
-    const val legacyMainSp = 20f
-    const val legacyStaticLineHeightSp = 26f
+    const val staticMainSp = 20f
+    const val staticLineHeightSp = 26f
     const val karaokeMainSp = 34f
     const val backgroundSp = 22f
     const val karaokePronunciationSp = 20f
     const val backgroundPronunciationSp = 14f
     const val pronunciationRowPaddingDp = 8f
-    const val secondaryTextAlpha = 115 // Player credits and attribution, not karaoke translation masks.
-    const val legacyTranslationColor = 0x99ebebf5.toInt()
-    const val legacyTranslationAlpha = legacyTranslationColor ushr 24
+    const val secondaryTextAlpha = 115 // Credits and attribution use a separate opacity from translations.
+    const val staticTranslationColor = 0x99ebebf5.toInt()
+    const val staticTranslationAlpha = staticTranslationColor ushr 24
     const val mainAnnotationTrackingEm = -46f / 2048f
     const val backgroundAnnotationTrackingEm = -22f / 2048f // 14sp
-    const val legacyTranslationTrackingEm = -32f / 2048f // 15sp
+    const val staticTranslationTrackingEm = -32f / 2048f // 15sp
     const val karaokeTranslationSp = 20f
     const val backgroundTranslationSp = 14f
-    const val legacyTranslationSp = 15f
+    const val staticTranslationSp = 15f
     const val karaokeTranslationMarginDp = 10f
     const val backgroundTranslationMarginDp = 2f
-    const val legacyTranslationMarginDp = 4f
+    const val staticTranslationMarginDp = 4f
     const val scaleEnterDelayMs = 150L
     const val scaleEnterMs = 500L
     const val scaleExitDelayMs = 50L
@@ -288,9 +288,9 @@ internal object LyricMotion {
     }
 
     /** Fraction of the feather carried into the next word on the same row. */
-    fun featherExtension(cjk: Boolean, grouped: Boolean, length: Int, total: Int,
+    fun featherExtension(hasWrapScript: Boolean, grouped: Boolean, length: Int, total: Int,
         pairedExpansion: Boolean): Float = when {
-        cjk && !pairedExpansion -> 0f
+        hasWrapScript && !pairedExpansion -> 0f
         grouped -> if (length <= 2) .25f else .12f
         total <= 2 -> .5f
         else -> .25f

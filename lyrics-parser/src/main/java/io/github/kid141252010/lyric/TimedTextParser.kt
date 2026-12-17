@@ -16,7 +16,7 @@ internal fun MatchResult.lrcMillis(): Long =
     groups[1]!!.value.toLong() * 60_000 + groups[2]!!.value.toLong() * 1000 +
         (groups[3]?.value.orEmpty()).padEnd(3, '0').toLong()
 
-internal suspend fun parseNativeTimedText(text: String, word: Boolean): ParsedSong {
+internal suspend fun parseTimedText(text: String, word: Boolean): ParsedSong {
     val context = currentCoroutineContext()
     val lines = ArrayList<ParsedLine>()
     val offset = lrcOffset.find(text)?.groups?.get(1)?.value?.toLong() ?: 0L
@@ -65,9 +65,9 @@ private fun nearest(lines: List<ParsedLine>, time: Long): ParsedVoice? {
 }
 
 internal suspend fun applyTimedTextAnnotations(song: ParsedSong, annotations: LyricsAnnotations) {
-    val translations = parseNativeTimedText(annotations.translation, false).lines
-    val romans = parseNativeTimedText(annotations.pronunciation, false).lines
-    val romanWords = parseNativeTimedText(annotations.wordPronunciation, true).lines
+    val translations = parseTimedText(annotations.translation, false).lines
+    val romans = parseTimedText(annotations.pronunciation, false).lines
+    val romanWords = parseTimedText(annotations.wordPronunciation, true).lines
     val context = currentCoroutineContext()
     for (line in song.lines) {
         context.ensureActive()

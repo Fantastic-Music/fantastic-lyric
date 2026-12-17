@@ -71,7 +71,7 @@ class FantasticLyricsView @JvmOverloads constructor(
     private val ink = InkAdapter()
     private var hdr: LyricHdrOverlay? = null
     private var hdrUnavailable = false
-    /** Window-coordinate regions occupied by controls above the HDR surface. */
+    /** Window-coordinate regions where overlays occlude HDR highlights. */
     var hdrExclusions: List<android.graphics.RectF> = emptyList()
         set(value) {
             field = value
@@ -269,21 +269,21 @@ class FantasticLyricsView @JvmOverloads constructor(
     private var lastDispatched = Long.MIN_VALUE
     private var fadeTopSize = 0
     private var fadeBottomSize = 0
-    private var controlsInset = 0
-    private var controlsVisibility = 1f
+    private var bottomOverlayInsetPx = 0
+    private var overlayVisibility = 1f
     private var bottomFadeFirstClear = 0f
     private var bottomFadeSecondClear = 0f
     private var tapTargetStartY = NO_POSITION
-    private var controlsTapExclusive: () -> Boolean = { false }
-    private var onControlsTap: (() -> Unit)? = null
-    private val revealUnclaimedTap = Runnable { onControlsTap?.invoke() }
+    private var overlayTapExclusive: () -> Boolean = { false }
+    private var onOverlayTap: (() -> Unit)? = null
+    private val revealUnclaimedTap = Runnable { onOverlayTap?.invoke() }
     private var tapTargetDown = false
     private var tapTargetExclusive = false
     private var tapTargetMoved = false
     private var tapTargetDownX = 0f
     private var tapTargetDownY = 0f
     private var tapTargetDownAt = 0L
-    private var sheetTouchTracker: VelocityTracker? = null
+    private var parentVelocityTracker: VelocityTracker? = null
     private var lastRawTouchY = 0f
     private var animate = true
     private var frameMs = 0L
@@ -304,7 +304,7 @@ class FantasticLyricsView @JvmOverloads constructor(
 
     /** Optional live position in milliseconds, sampled on the UI thread at word boundaries. */
     var playbackPosition: (() -> Long)? = null
-    /** Set to null for read-only lyrics. Handle requests in milliseconds on the player's timeline. */
+    /** Line start in milliseconds requested by a tap. Leave null to disable tap-to-seek. */
     var onSeek: ((Long) -> Unit)? = null
         set(value) {
             val changed = (field == null) != (value == null)
@@ -313,20 +313,24 @@ class FantasticLyricsView @JvmOverloads constructor(
         }
     var onUserScroll: (() -> Unit)? = null
 
-    /** Optional drag handoff to a parent sheet. Deltas are pixels; end velocities are pixels/second. */
-    var onSheetDragBy: ((Float) -> Boolean)? = null
-    var onSheetScrollEnd: ((Float, Float) -> Boolean)? = null
-    val hasSheetTouch get() = sheetTouchTracker != null && touch
+    /** Return true to consume a vertical drag delta in pixels. A zero delta also probes ownership at release. */
+    var onParentDrag: ((Float) -> Boolean)? = null
+    /** Receive X/Y velocity in pixels per second, or zeros on cancellation. Return true to consume release. */
+    var onParentDragEnd: ((Float, Float) -> Boolean)? = null
+    /** True while tracking a single pointer for possible parent handoff, even before the parent consumes it. */
+    val hasParentGesture get() = parentVelocityTracker != null && touch
 
-    val visibleLyricCount: Int get() = (0 until childCount).count { getChildAt(it).contentDescription?.isNotBlank() == true }
-    /** Bottom controls inset in pixels and visibility fraction (0 hidden, 1 fully visible). */
-    fun setControlsInset(value: Int, visibility: Float) {
-        val inset = value.coerceAtLeast(0)
+    /** Attached rows with nonblank accessibility descriptions, not necessarily visible or sung. */
+    val attachedDescribedRowCount: Int get() = (0 until childCount).count { getChildAt(it).contentDescription?.isNotBlank() == true }
+
+    /** Bottom overlay inset in pixels and visibility fraction (0 hidden, 1 fully visible). */
+    fun setViewportInsets(bottomPx: Int, visibility: Float) {
+        val inset = bottomPx.coerceAtLeast(0)
         val fraction = visibility.coerceIn(0f, 1f)
-        val insetChanged = controlsInset != inset
-        if (!insetChanged && controlsVisibility == fraction) return
-        controlsInset = inset
-        controlsVisibility = fraction
+        val insetChanged = bottomOverlayInsetPx != inset
+        if (!insetChanged && overlayVisibility == fraction) return
+        bottomOverlayInsetPx = inset
+        overlayVisibility = fraction
         if (insetChanged) {
             updateViewport()
             if (selected != NO_POSITION && mayMoveList()) layout.scrollToPositionWithOffset(selected, 0)
@@ -334,17 +338,21 @@ class FantasticLyricsView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun setControlsTapTarget(startY: Int, exclusive: () -> Boolean, onTap: (() -> Unit)?) {
+    /**
+     * Handle taps at or below [startY] in local pixels. A negative start or null callback disables the target.
+     * If [exclusive] is false at touch-down, a row seek takes precedence over the overlay tap.
+     */
+    fun setOverlayTapTarget(startY: Int, exclusive: () -> Boolean, onTap: (() -> Unit)?) {
         tapTargetStartY = startY
-        controlsTapExclusive = exclusive
-        onControlsTap = onTap
+        overlayTapExclusive = exclusive
+        onOverlayTap = onTap
     }
 
     private fun updateViewport() {
         val h = height
         if (h <= 0) return
         fadeTopSize = (.07f * h).roundToInt()
-        fadeBottomSize = ((.2775f * h).roundToInt() + controlsInset).coerceAtMost(h)
+        fadeBottomSize = ((.2775f * h).roundToInt() + bottomOverlayInsetPx).coerceAtMost(h)
         fading.shader = LinearGradient(0f, 0f, 0f, fadeTopSize.coerceAtLeast(1).toFloat(),
             Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP)
         val fadeHeight = fadeBottomSize.coerceAtLeast(1).toFloat()
@@ -358,7 +366,7 @@ class FantasticLyricsView @JvmOverloads constructor(
     private fun updateBottomFade() {
         if (height <= 0) return
         // Fixed fade bounds; interpolate between the shown and hidden palettes.
-        val hidden = 1f - controlsVisibility
+        val hidden = 1f - overlayVisibility
         bottomFadeColors[1] = ((13f + 140f * hidden).toInt() shl 24)
         bottomFadeColors[2] = ((77f * hidden).toInt() shl 24)
         bottomFadeStops[1] = bottomFadeFirstClear + (.3f - bottomFadeFirstClear) * hidden
@@ -371,7 +379,7 @@ class FantasticLyricsView @JvmOverloads constructor(
     init {
         layoutManager = layout
         adapter = ink
-        itemAnimator = null // Native move timing includes position-dependent delays, not DefaultItemAnimator's easing.
+        itemAnimator = null // Row motion supplies its own position-dependent delays.
         setHasFixedSize(true)
         overScrollMode = OVER_SCROLL_NEVER
         clipChildren = false
@@ -427,7 +435,7 @@ class FantasticLyricsView @JvmOverloads constructor(
         firstVisibleLyric = Int.MAX_VALUE
         plannedFrameMs = 0L
         lineTimeline = value?.let { song ->
-            // 间奏呼吸点行与创作者信息行不在 song.lines 里，按行顺序标出与它们相邻的歌词行。
+            // Map interlude and credit boundaries from display rows back to source line indices.
             val naturalBegin = BooleanArray(song.lines.size)
             val naturalEnd = BooleanArray(song.lines.size)
             for ((index, row) in rows.withIndex()) {
@@ -604,8 +612,11 @@ class FantasticLyricsView @JvmOverloads constructor(
         postDelayed(restore, LyricMotion.followRestoreMs)
     }
 
-    /** Uses the playback clock; physical scroll position is independent while a finger/fling owns the list. */
-    /** Send on initial load, play/pause, corrections and seeks. Only seeks can move time backwards. */
+    /**
+     * Anchor the clock at [position] in milliseconds on load, play/pause or a position update.
+     * Ordinary corrections keep displayed time monotonic. Set [discontinuity] for seeks and repeats
+     * to reset the timeline and request realignment even while paused.
+     */
     @JvmOverloads
     fun sync(position: Long, playing: Boolean, discontinuity: Boolean = false) {
         updateFramePeriod()
@@ -642,7 +653,7 @@ class FantasticLyricsView @JvmOverloads constructor(
             firstVisibleLyric = Int.MAX_VALUE
             lastDispatched = Long.MIN_VALUE
             positionCorrectionRequested = true
-            // A seek, a track change, a published document or a fresh surface positions the list even while paused.
+            // Initial anchors and explicit jumps request alignment even while paused.
             explicitJump = true
             cancelFollowRestore()
             browsing = false
@@ -657,7 +668,7 @@ class FantasticLyricsView @JvmOverloads constructor(
         schedulePlaybackFrame()
     }
 
-    /** The pane became visible again: follow without waiting for any pointer event inside the player. */
+    /** Refresh the surface when shown again. Resume following unless touch or scrolling owns the list. */
     fun onSurfaceVisible() {
         refreshAnimationScale()
         updateFramePeriod()
@@ -748,7 +759,7 @@ class FantasticLyricsView @JvmOverloads constructor(
 
     override fun stopNestedScroll(type: Int) {
         super.stopNestedScroll(type)
-        if (type == ViewCompat.TYPE_TOUCH) onSheetScrollEnd?.invoke(0f, 0f)
+        if (type == ViewCompat.TYPE_TOUCH) onParentDragEnd?.invoke(0f, 0f)
     }
 
     override fun onDetachedFromWindow() {
@@ -766,15 +777,15 @@ class FantasticLyricsView @JvmOverloads constructor(
         touch = false
         removeCallbacks(applyPendingStyle)
         for (i in 0 until childCount) (getChildAt(i) as LyricInkView).clearBlur()
-        onSheetScrollEnd?.invoke(0f, 0f)
-        sheetTouchTracker?.recycle()
-        sheetTouchTracker = null
+        onParentDragEnd?.invoke(0f, 0f)
+        parentVelocityTracker?.recycle()
+        parentVelocityTracker = null
         super.onDetachedFromWindow()
     }
 
-    private fun trackSheetTouch(event: MotionEvent) {
-        val tracker = sheetTouchTracker ?: return
-        // The sheet can move under the finger. Track in window coordinates.
+    private fun trackParentGesture(event: MotionEvent) {
+        val tracker = parentVelocityTracker ?: return
+        // Track raw screen coordinates because the parent may move under the pointer.
         val dx = event.rawX - event.x
         val dy = event.rawY - event.y
         event.offsetLocation(dx, dy)
@@ -786,22 +797,22 @@ class FantasticLyricsView @JvmOverloads constructor(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        var sheetFinished = false
+        var parentHandledEnd = false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 touch = true
                 updateHdr()
                 removeCallbacks(revealUnclaimedTap)
-                tapTargetDown = onControlsTap != null && tapTargetStartY >= 0 && event.y >= tapTargetStartY
+                tapTargetDown = onOverlayTap != null && tapTargetStartY >= 0 && event.y >= tapTargetStartY
                 // Read at DOWN: the previous row click may have rearmed the target before recomposition.
-                tapTargetExclusive = tapTargetDown && controlsTapExclusive()
-                // A press that may only reveal the transport must not suspend following; a drag still does.
+                tapTargetExclusive = tapTargetDown && overlayTapExclusive()
+                // Defer pausing automatic follow for touches in the overlay tap region.
                 if (!tapTargetDown) pauseFollowing()
                 beginBlurBrowsing()
-                sheetTouchTracker?.recycle()
-                sheetTouchTracker = if (isNestedScrollingEnabled && onSheetDragBy != null) VelocityTracker.obtain() else null
+                parentVelocityTracker?.recycle()
+                parentVelocityTracker = if (isNestedScrollingEnabled && onParentDrag != null) VelocityTracker.obtain() else null
                 lastRawTouchY = event.rawY
-                trackSheetTouch(event)
+                trackParentGesture(event)
                 tapTargetMoved = false
                 tapTargetDownX = event.x
                 tapTargetDownY = event.y
@@ -813,36 +824,36 @@ class FantasticLyricsView @JvmOverloads constructor(
                 val rawY = event.rawY
                 val delta = rawY - lastRawTouchY
                 lastRawTouchY = rawY
-                trackSheetTouch(event)
-                if (hasSheetTouch && onSheetDragBy?.invoke(delta) == true) return true
+                trackParentGesture(event)
+                if (hasParentGesture && onParentDrag?.invoke(delta) == true) return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 tapTargetMoved = true
-                onSheetScrollEnd?.invoke(0f, 0f)
-                sheetTouchTracker?.recycle()
-                sheetTouchTracker = null
+                onParentDragEnd?.invoke(0f, 0f)
+                parentVelocityTracker?.recycle()
+                parentVelocityTracker = null
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 touch = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 updateScrollBarVisibility()
-                val tracker = sheetTouchTracker
-                if (onSheetDragBy?.invoke(0f) == true) {
+                val tracker = parentVelocityTracker
+                if (onParentDrag?.invoke(0f) == true) {
                     if (event.actionMasked == MotionEvent.ACTION_UP && tracker != null) {
-                        trackSheetTouch(event)
+                        trackParentGesture(event)
                         tracker.computeCurrentVelocity(1000)
-                        sheetFinished = onSheetScrollEnd?.invoke(tracker.xVelocity, tracker.yVelocity) == true
+                        parentHandledEnd = onParentDragEnd?.invoke(tracker.xVelocity, tracker.yVelocity) == true
                     } else {
-                        sheetFinished = onSheetScrollEnd?.invoke(0f, 0f) == true
+                        parentHandledEnd = onParentDragEnd?.invoke(0f, 0f) == true
                     }
                 }
                 tracker?.recycle()
-                sheetTouchTracker = null
+                parentVelocityTracker = null
             }
         }
-        val controlsTap = event.actionMasked == MotionEvent.ACTION_UP && tapTargetDown && !tapTargetMoved &&
+        val overlayTap = event.actionMasked == MotionEvent.ACTION_UP && tapTargetDown && !tapTargetMoved &&
             event.eventTime - tapTargetDownAt < ViewConfiguration.getLongPressTimeout()
-        val handled = if (sheetFinished && event.actionMasked == MotionEvent.ACTION_UP) {
+        val handled = if (parentHandledEnd && event.actionMasked == MotionEvent.ACTION_UP) {
             // RecyclerView must end its touch scroll without starting a competing fling.
             event.action = MotionEvent.ACTION_CANCEL
             try {
@@ -864,9 +875,9 @@ class FantasticLyricsView @JvmOverloads constructor(
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
             if (pendingStyle != null) post(applyPendingStyle)
         }
-        if (controlsTap && !sheetFinished) {
-            // A child can post its click from UP. Let a valid seek claim this tap before revealing controls.
-            if (tapTargetExclusive) onControlsTap?.invoke() else post(revealUnclaimedTap)
+        if (overlayTap && !parentHandledEnd) {
+            // Defer a non-exclusive tap so a posted row click can claim it first.
+            if (tapTargetExclusive) onOverlayTap?.invoke() else post(revealUnclaimedTap)
             return true
         }
         return handled
@@ -891,7 +902,7 @@ class FantasticLyricsView @JvmOverloads constructor(
     override fun dispatchDraw(canvas: Canvas) {
         updateVisiblePresentation(snapScaleChanges)
         val blurAnimating = updateBlur(SystemClock.uptimeMillis())
-        // Additive white preserves the original appearance. Dark ink needs source-over on a light host.
+        // Add white highlights over a dark surface. Other colors use source-over blending.
         val composite = if (lyricsStyle.textColor == Color.WHITE) viewportCompositePaint else null
         val layer = if (fading.shader != null) canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), composite) else -1
         super.dispatchDraw(canvas)
@@ -902,7 +913,7 @@ class FantasticLyricsView @JvmOverloads constructor(
         }
         updateHdrAfterSdrDraw()
         if (Build.VERSION.SDK_INT >= 34 && canvas.isHardwareAccelerated && blurEffects != null) {
-            hdr?.draw(fading, bottomFading, blurEffects, controlsInset, controlsVisibility)
+            hdr?.draw(fading, bottomFading, blurEffects, bottomOverlayInsetPx, overlayVisibility)
         }
         if (hdr?.isFading == true) postInvalidateOnAnimation()
         if (blurAnimating && isAttachedToWindow) postInvalidateOnAnimation()
@@ -1115,7 +1126,7 @@ class FantasticLyricsView @JvmOverloads constructor(
             val position = getChildAdapterPosition(view)
             if (position == NO_POSITION) continue
             val row = displayed.getOrNull(position) ?: continue
-            // 移除通知之后、布局趟之前，下标可能已经指向相邻行；按稳定 id 复核。
+            // After removal and before layout, the same index may refer to a neighbor. Check the stable ID.
             if (getChildViewHolder(view).itemId != row.id.toLong()) continue
             updateInk(view, row, snap, now)
             // Dots are still unlit when the outgoing backing needs the room below the lead.

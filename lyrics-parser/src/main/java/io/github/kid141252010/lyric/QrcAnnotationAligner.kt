@@ -39,7 +39,7 @@ internal fun decodeEntities(value: String): String = entities.replace(value) { m
     }
 }
 
-/** `LyricContent` 属性的原始内容（未反转义）；没有该属性时返回 null。 */
+/** Raw `LyricContent` before entity decoding, or null if the attribute is absent. */
 internal fun lyricContentRaw(value: String): String? {
     val attribute = lyricContentAttribute.find(value) ?: return null
     val start = attribute.range.last + 1
@@ -51,7 +51,7 @@ internal fun lyricContentRaw(value: String): String? {
         cursor = end + 1
         var tagEnd = cursor
         while (tagEnd < value.length && value[tagEnd].isLyricSpace()) tagEnd++
-        // 自闭合 `/>` 与非自闭合 `>` 都算属性结束，歌词正文里自带的引号不会被误判。
+        // Accept a closing quote before > or />; keep embedded quotes while scanning the value.
         val closed = tagEnd < value.length && (value[tagEnd] == '>' || value.startsWith("/>", tagEnd))
         if (cursor == value.length || closed) return value.substring(start, end)
     }

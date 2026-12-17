@@ -22,7 +22,7 @@ internal object LyricTextWrapEngine {
         override fun sizeOf(key: String, value: Boundaries): Int = key.length + value.cacheUnits
     }
 
-    /** Warm actual lyric text on the parser/cache worker, including annotation-only languages. */
+    /** Cache paragraph boundaries for both voices, their annotations and singer names. */
     suspend fun prepare(song: LyricSong) {
         for (line in song.lines) {
             currentCoroutineContext().ensureActive()
@@ -88,7 +88,7 @@ internal object LyricTextWrapEngine {
         return if (phraseSpans.isNotEmpty() || lineCount(output, paint, width) <= lineCount(text, paint, width)) output else text
     }
 
-    /** Timed/ruby columns use the same production planner exercised by JVM unit tests. */
+    /** Plan row breaks for measured columns using source offsets and phrase boundaries. */
     fun planRows(
         columns: List<Column>,
         available: Float,

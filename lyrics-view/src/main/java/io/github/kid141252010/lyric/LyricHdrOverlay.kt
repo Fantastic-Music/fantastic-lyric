@@ -83,7 +83,7 @@ internal class LyricHdrOverlay(private val list: FantasticLyricsView) : ViewTree
         pending = null
     }
 
-    fun draw(topFade: Paint, bottomFade: Paint, effects: LyricBlurEffects, controlsInset: Int, controlsVisibility: Float) {
+    fun draw(topFade: Paint, bottomFade: Paint, effects: LyricBlurEffects, bottomOverlayInsetPx: Int, overlayVisibility: Float) {
         val sync = pending ?: return
         pending = null
         var submitted = false
@@ -104,9 +104,9 @@ internal class LyricHdrOverlay(private val list: FantasticLyricsView) : ViewTree
                 canvas.drawRect(0f, 0f, list.width.toFloat(), list.height.toFloat(), topFade)
                 canvas.drawRect(0f, 0f, list.width.toFloat(), list.height.toFloat(), bottomFade)
                 val exclusions = list.hdrExclusions
-                if (controlsVisibility > 0f && (controlsInset > 0 || exclusions.isNotEmpty())) {
-                    occlusion.alpha = (255f * controlsVisibility).roundToInt()
-                    canvas.drawRect(0f, (list.height - controlsInset).toFloat(),
+                if (overlayVisibility > 0f && (bottomOverlayInsetPx > 0 || exclusions.isNotEmpty())) {
+                    occlusion.alpha = (255f * overlayVisibility).roundToInt()
+                    canvas.drawRect(0f, (list.height - bottomOverlayInsetPx).toFloat(),
                         list.width.toFloat(), list.height.toFloat(), occlusion)
                     list.getLocationInWindow(location)
                     canvas.translate(-location[0].toFloat(), -location[1].toFloat())

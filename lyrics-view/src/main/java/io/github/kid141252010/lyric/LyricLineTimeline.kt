@@ -4,9 +4,9 @@ package io.github.kid141252010.lyric
 internal class LyricLineTimeline(
     private val lines: List<LyricLine>,
     /**
-     * 该行在列表里的上一行是间奏呼吸点：呼吸点要先把自己的退场播完，这一行不得提前进组。
-     * 该行在列表里的下一行是间奏呼吸点或创作者信息行：没有可赶的后继歌词行，这一行不得提前离组。
-     * 两类行都不在 [lines] 里，由调用方按行顺序给出。
+     * After an interlude, wait for the natural onset rather than prewarming the next line.
+     * Before an interlude or credits, keep the natural end instead of leaving early.
+     * The caller marks these neighbors because interludes and credits are absent from [lines].
      */
     private val naturalBegin: BooleanArray,
     private val naturalEnd: BooleanArray,
@@ -270,7 +270,7 @@ internal class LyricLineTimeline(
         soloSince = Long.MIN_VALUE
         firstSinging = -1
         lastSinging = -1
-        // Every valid source interval is active at the same instant, including duets and pure exits.
+        // Collect every interval containing this position in [begin, end), including overlapping voices.
         for (index in lines.indices) {
             val begin = begins[index]
             val end = ends[index]

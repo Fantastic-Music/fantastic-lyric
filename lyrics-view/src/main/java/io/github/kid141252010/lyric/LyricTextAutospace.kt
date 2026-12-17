@@ -5,12 +5,15 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ScaleXSpan
 
-/** Applies AMLL's render-only CJK/Latin autospace rules without changing lyric source text. */
+/**
+ * Add display-only gaps between Han/kana and Latin letters or digits, and between digits and
+ * wave marks. Keep the source text and offset mapping for measurement and highlighting.
+ */
 internal object LyricTextAutospace {
     internal const val GAP_CHAR = '\u3000'
     internal const val GAP_EM = .125f
 
-    private enum class Kind { CJK, LATIN, NUMBER, WAVE, OTHER }
+    private enum class Kind { HAN_OR_KANA, LATIN, NUMBER, WAVE, OTHER }
 
     internal class Result internal constructor(
         val text: String,
@@ -84,7 +87,7 @@ internal object LyricTextAutospace {
         if (Character.isLetterOrDigit(base) &&
             (script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA ||
                 script == Character.UnicodeScript.KATAKANA || base == 0x30FC || base == 0xFF70)
-        ) return Kind.CJK
+        ) return Kind.HAN_OR_KANA
         if (Character.isLetter(base) && script == Character.UnicodeScript.LATIN &&
             base !in 0xFF21..0xFF3A && base !in 0xFF41..0xFF5A
         ) return Kind.LATIN
@@ -94,8 +97,8 @@ internal object LyricTextAutospace {
     }
 
     private fun needsGap(previous: Kind, next: Kind): Boolean =
-        (previous == Kind.CJK && (next == Kind.LATIN || next == Kind.NUMBER)) ||
-            (next == Kind.CJK && (previous == Kind.LATIN || previous == Kind.NUMBER)) ||
+        (previous == Kind.HAN_OR_KANA && (next == Kind.LATIN || next == Kind.NUMBER)) ||
+            (next == Kind.HAN_OR_KANA && (previous == Kind.LATIN || previous == Kind.NUMBER)) ||
             (previous == Kind.NUMBER && next == Kind.WAVE) ||
             (previous == Kind.WAVE && next == Kind.NUMBER)
 }

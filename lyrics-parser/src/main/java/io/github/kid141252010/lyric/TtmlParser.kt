@@ -9,7 +9,7 @@ import java.io.IOException
 import java.io.StringReader
 import kotlin.math.floor
 
-private const val APPLE_NS = "http://music.apple.com/lyric-ttml-internal"
+private const val LYRIC_TTML_NS = "http://music.apple.com/lyric-ttml-internal"
 private const val META_NS = "http://www.w3.org/ns/ttml#metadata"
 private const val STYLING_NS = "http://www.w3.org/ns/ttml#styling"
 private const val XML_NS = "http://www.w3.org/XML/1998/namespace"
@@ -376,7 +376,7 @@ internal fun chineseLyricScript(language: String): String {
     }
 }
 
-internal suspend fun parseNativeTtml(xml: String, preferredLanguage: String, qrcBackgroundTiming: Boolean = false): ParsedSong {
+internal suspend fun parseTtml(xml: String, preferredLanguage: String, qrcBackgroundTiming: Boolean = false): ParsedSong {
     val context = currentCoroutineContext()
     val root = readTtml(xml)
     val body = requireNotNull(root.first("body")) { "Missing TTML body" }
@@ -434,7 +434,7 @@ internal suspend fun parseNativeTtml(xml: String, preferredLanguage: String, qrc
             val begin = parseTime(rawBegin.ifEmpty { "0" })
             val end = parseTime(rawEnd.ifEmpty { "0" })
             val hasParagraphTiming = rawBegin.isNotEmpty() && rawEnd.isNotEmpty() && end > begin
-            val key = paragraph.attr("key", APPLE_NS, "$sectionIndex:$lineIndex")
+            val key = paragraph.attr("key", LYRIC_TTML_NS, "$sectionIndex:$lineIndex")
             val translationNode = translation.entries[key] ?: paragraph.inlineRole("x-translation", preferred)
             val pronunciationNode = pronunciation.entries[key] ?: paragraph.inlineRole("x-roman", preferred)
             val backgroundNode = paragraph.elements("span").firstOrNull { it.role == "x-bg" }
@@ -496,7 +496,7 @@ internal suspend fun parseNativeTtml(xml: String, preferredLanguage: String, qrc
             ).also(lines::add)
         }
     }
-    val timing = root.attr("timing", APPLE_NS).ifEmpty {
+    val timing = root.attr("timing", LYRIC_TTML_NS).ifEmpty {
         when {
             inferredWordTiming.any { it } -> "Word"
             lines.any { it.begin != 0L || it.end != 0L } -> "Line"
@@ -530,13 +530,13 @@ internal fun duetLineLayout(song: ParsedSong): List<DuetLineLayout>? {
                 opposite = type == "other"
             } else if (line.agent != song.lines[previous].agent) {
                 // The first row after the previous singer is used even when it is neutral.
-                if (startsRtl(song.lines[previous].main.text) == startsRtl(song.lines[previous + 1].main.text)) opposite = !opposite
+                if (startsWithHebrewOrArabicLetter(song.lines[previous].main.text) == startsWithHebrewOrArabicLetter(song.lines[previous + 1].main.text)) opposite = !opposite
             }
             previous = index
             lineOpposite = opposite
             hasOpposite = hasOpposite || opposite
         }
-        DuetLineLayout(startsRtl(line.main.text) != lineOpposite, type != "person" || people > 1)
+        DuetLineLayout(startsWithHebrewOrArabicLetter(line.main.text) != lineOpposite, type != "person" || people > 1)
     }
     return layout.takeIf { hasOpposite }
 }

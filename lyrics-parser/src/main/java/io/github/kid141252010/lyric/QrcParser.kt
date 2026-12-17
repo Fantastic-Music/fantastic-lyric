@@ -14,21 +14,19 @@ internal object QrcParser {
     private val tag = Regex("<[^>]*>")
 
     /**
-     * XML 包裹体 → 纯 QRC 文本；不是包裹体时原样返回。
-     *
-     * 包裹体形如 `<QrcInfos><LyricInfo …><Lyric_1 LyricContent="…"/></LyricInfo></QrcInfos>`，
-     * 也可能是 `LyricContent="…"></Lyric_1>`、CDATA 或直接写在元素文本里；残留标签一律不进入歌词。
+     * Pass plain text through. For XML-like input, prefer the first CDATA section, then
+     * `LyricContent`. Otherwise strip tag-shaped spans and decode entities as a best effort.
      */
     fun unwrapEnvelope(text: String): String {
         if (!text.trimStart().startsWith("<")) return text
         cdata.find(text)?.let { return it.groupValues[1] }
         val raw = lyricContentRaw(text) ?: return decodeEntities(tag.replace(text, " "))
-        // 截断在反转义之前，歌词里以实体写的 `<` 不受影响。
+        // Cut before decoding so an escaped less-than sign remains part of the lyric.
         val cut = raw.indexOf('<')
         return decodeEntities(if (cut >= 0) raw.substring(0, cut) else raw)
     }
 
-    /** 原始 QRC 主歌词；逐词标记缺失时退化为逐行。 */
+    /** Use line timing if no row retains timed tokens. */
     suspend fun parseMainLyrics(text: String): ParsedSong {
         val source = unwrapEnvelope(text)
         val context = currentCoroutineContext()
@@ -87,7 +85,7 @@ internal object QrcParser {
 internal fun MutableList<ParsedToken>.appendQrcSegment(begin: Long, end: Long, segment: String) {
     if (segment.isEmpty()) return
     if (segment.isLyricBlank()) {
-        // QRC 会给词间空格单独标时。保留分隔，不让空格参与扫亮、音译配对或逐词数量限制。
+        // Fold a timed space into the previous token so it does not count as a sung segment.
         val previous = lastOrNull() ?: return
         if (!previous.spaceAfter) this[lastIndex] = previous.copy(text = previous.text + " ", spaceAfter = true)
         return
